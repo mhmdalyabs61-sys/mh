@@ -1,4 +1,1 @@
-discord.py
-Pillow
-aiohttp
-
+discord.py-self
