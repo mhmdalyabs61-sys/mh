@@ -18,16 +18,25 @@ class DirectMentionNotifier(discord.Client):
         if not channel:
             print("تعذر العثور على الروم، تأكد من LOG_CHANNEL_ID ومن وجود الحساب في السيرفر.")
             return
-        batch = "\n\n".join(self.pending_mentions)
+
+        lines = list(self.pending_mentions)
         self.pending_mentions.clear()
-        for chunk in [batch[i : i + 1900] for i in range(0, len(batch), 1900)]:
-            await channel.send(f"**منشناتك المباشرة:**\n\n{chunk}")
+
+        header = "لقد تلقيت رسائل من :\n"
+        current_msg = header
+
+        for line in lines:
+            if len(current_msg) + len(line) + 1 > 1950:
+                await channel.send(current_msg)
+                current_msg = header + line + "\n"
+            else:
+                current_msg += line + "\n"
+
+        if current_msg.strip() != header.strip():
+            await channel.send(current_msg.rstrip())
 
     async def on_ready(self):
         print(f"Connected as {self.user}")
-        channel = self.get_channel(LOG_CHANNEL_ID)
-        if channel:
-            await channel.send("✅ **الأداة اشتغلت بنجاح وجاهزة ترسل المنشنات هنا!**")
         await self.flush_mentions()
 
     async def on_message(self, message: discord.Message):
@@ -42,11 +51,8 @@ class DirectMentionNotifier(discord.Client):
             return
 
         if any(user.id == YOUR_USER_ID for user in message.mentions):
-            ts = int(message.created_at.timestamp())
             self.pending_mentions.append(
-                f"• **{message.author}** في **{message.guild.name}** (#{message.channel.name})\n"
-                f"  الوقت: <t:{ts}:f> (<t:{ts}:R>)\n"
-                f"  الرسالة: [اضغط للانتقال]({message.jump_url})"
+                f"• <@{message.author.id}> — [موقع الرسالة]({message.jump_url})"
             )
 
 
