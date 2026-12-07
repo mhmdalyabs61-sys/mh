@@ -1,9 +1,9 @@
 import os
 import discord
 
-TOKEN = os.getenv("token")
+TOKEN = os.getenv("token") or os.getenv("TOKEN") or os.getenv("DISCORD_TOKEN")
 YOUR_USER_ID = 1441084070259068928
-TARGET_USER_ID = 1471545002550231161
+LOG_CHANNEL_ID = 1574064706564395070
 
 
 class DirectMentionNotifier(discord.Client):
@@ -11,32 +11,26 @@ class DirectMentionNotifier(discord.Client):
         super().__init__(**options)
         self.pending_mentions = []
 
-    async def get_target_dm(self):
-        user = await self.fetch_user(TARGET_USER_ID)
-        return await user.create_dm()
-
     async def flush_mentions(self):
         if not self.pending_mentions:
             return
-        try:
-            dm = await self.get_target_dm()
-            batch = "\n\n".join(self.pending_mentions)
-            self.pending_mentions.clear()
-            for chunk in [batch[i : i + 1900] for i in range(0, len(batch), 1900)]:
-                await dm.send(f"**منشناتك المباشرة:**\n\n{chunk}")
-        except Exception as e:
-            print(f"تعذر إرسال الملخص: {e}")
+        channel = self.get_channel(LOG_CHANNEL_ID)
+        if not channel:
+            print("تعذر العثور على الروم، تأكد من LOG_CHANNEL_ID ومن وجود الحساب في السيرفر.")
+            return
+        batch = "\n\n".join(self.pending_mentions)
+        self.pending_mentions.clear()
+        for chunk in [batch[i : i + 1900] for i in range(0, len(batch), 1900)]:
+            await channel.send(f"**منشناتك المباشرة:**\n\n{chunk}")
 
     async def on_ready(self):
-        try:
-            dm = await self.get_target_dm()
-            await dm.send("✅ **الأداة اشتغلت بنجاح وجاهزة ترسل لك المنشنات هنا!**")
-            await self.flush_mentions()
-        except Exception as e:
-            print(f"تعذر فتح الخاص مع الحساب المستهدف: {e}")
+        print(f"Connected as {self.user}")
+        channel = self.get_channel(LOG_CHANNEL_ID)
+        if channel:
+            await channel.send("✅ **الأداة اشتغلت بنجاح وجاهزة ترسل المنشنات هنا!**")
+        await self.flush_mentions()
 
     async def on_message(self, message: discord.Message):
-        # أول ما ترسل رسالة من حسابك، يرسل لك أي منشنات تجمعت في الخاص
         if message.author.id == self.user.id:
             await self.flush_mentions()
             return
